@@ -93,17 +93,17 @@ dotnet test tests/CloudFlow.Core.Tests tests/CloudFlow.Operation.Tests
 编译好的可执行文件通过 GitHub Releases 分发，不提交进仓库。完整变更历史见根目录
 [`CHANGELOG.md`](../CHANGELOG.md)。
 
-## 发布验证与构建方式（以 v0.11.0 为例）
+## 发布验证与构建方式（以 v0.11.1 为例）
 
 正式发布按以下顺序运行（Windows）：
 
 ```powershell
 dotnet build CloudFlow.sln -c Release -t:Rebuild -m:1
 dotnet test CloudFlow.sln -c Release --no-build -m:1
-dotnet publish src/CloudFlow.App/CloudFlow.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:IncludeAllContentForSelfExtract=true -p:PublishTrimmed=false -p:DebugType=None -p:DebugSymbols=false -p:PublishDocumentationFiles=false -p:IncludeSourceRevisionInInformationalVersion=false -o publish/v0.11.0-win-x64 -m:1
+dotnet publish src/CloudFlow.App/CloudFlow.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:IncludeAllContentForSelfExtract=true -p:PublishTrimmed=false -p:DebugType=None -p:DebugSymbols=false -p:PublishDocumentationFiles=false -p:IncludeSourceRevisionInInformationalVersion=false -o publish/v0.11.1-win-x64 -m:1
 ```
 
-版本由根目录 `Directory.Build.props` 的 `Version` 提供，关于页从程序集读取；没有独立 Build Number。调整版本后必须重新构建和测试。输出 `CloudFlow.App.exe` 在归档时命名为 `CloudFlow-v0.11.0-win-x64.exe`，ZIP 同名。不要覆盖旧版本目录。
+版本由根目录 `Directory.Build.props` 的 `Version` 提供，关于页从程序集读取；没有独立 Build Number。调整版本后必须重新构建和测试。输出 `CloudFlow.App.exe` 在归档时命名为 `CloudFlow-v0.11.1-win-x64.exe`，ZIP 同名。不要覆盖旧版本目录。
 
 快速离线检查可用 `dotnet test CloudFlow.sln -c Release --no-build --filter "Category!=Integration" -m:1`，但不能代替正式发布完整测试。部分 Integration 用例在缺少真实登录配置 / Runtime 时直接返回，测试显示通过也不代表完成真实 Azure 联调；发布记录必须单独说明实际运行范围。
 

@@ -8,7 +8,7 @@
 
 ## 当前状态
 
-当前版本：**v0.11.0**。首个交付模块：**Compute / Virtual Machine Operations Center**；另含资源组 / 所有资源的清理入口、系统托盘图标（开机启动 / 关闭到通知区域）、NSG 规则 Allow/Deny 创建、端口与优先级编辑（含列表内端口 ±1 快捷调整）、独立成本分析。
+当前版本：**v0.11.1**。首个交付模块：**Compute / Virtual Machine Operations Center**；另含资源组 / 所有资源的清理入口、系统托盘图标（开机启动 / 关闭到通知区域）、NSG 规则 Allow/Deny 创建、端口与优先级编辑（含列表内端口 ±1 快捷调整）、独立成本分析。
 
 - 变更记录：根目录 `CHANGELOG.md`；每个版本的完整记录见 `releases/vX.Y.Z/CHANGELOG.md`
 - 许可证：[GPL-3.0](LICENSE)；随源码分发的第三方组件见 [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md)
@@ -40,6 +40,8 @@
 - **统一交互与设置**：虚拟机单击选中、双击或 Enter 进入详情、右键操作当前行；浅色 / 深色与紧凑表格统一。Azure 请求超时默认 300 秒，可在设置中调整；风险类审批默认关闭，删除与共享子网影响确认始终保留。
 
 v0.11.0 起个人账户（嵌入式 Azure CLI）的访问令牌在内存中缓存、规格信息在后台补齐，虚拟机清单读取更快；程序图标更新为立体风格，窗口内 Logo 随深色 / 浅色主题切换。
+
+v0.11.1 起，Azure 要求多重身份验证而拒绝写操作时，应用会提示“验证身份”，验证后重新提交即可，见 [认证说明](docs/authentication.md)。
 
 功能详细用法见 [`docs/user-guide.md`](docs/user-guide.md)。
 
@@ -79,9 +81,9 @@ v0.11.0 起个人账户（嵌入式 Azure CLI）的访问令牌在内存中缓�
 
 ## 下载与升级
 
-正式 Windows x64 产物见 [CloudFlow v0.11.0](https://github.com/enpiaohj/cloudflow/releases/tag/v0.11.0)：
-`CloudFlow-v0.11.0-win-x64.exe` 或同名 ZIP。应用自包含 .NET 运行时，支持 Windows 10 19041 或更新版本；SSH 终端需要 WebView2 Runtime。
-退出旧版后运行新版，原有本地账户、任务、SSH 凭据与设置保留；已设置的审批策略不会被覆盖。初次使用沿用未登录 Demo 模式。完整安装和验证限制见 [本版变更记录](releases/v0.11.0/CHANGELOG.md)。
+正式 Windows x64 产物见 [CloudFlow v0.11.1](https://github.com/enpiaohj/cloudflow/releases/tag/v0.11.1)：
+`CloudFlow-v0.11.1-win-x64.exe` 或同名 ZIP。应用自包含 .NET 运行时，支持 Windows 10 19041 或更新版本；SSH 终端需要 WebView2 Runtime。
+退出旧版后运行新版，原有本地账户、任务、SSH 凭据与设置保留；已设置的审批策略不会被覆盖。初次使用沿用未登录 Demo 模式。完整安装和验证限制见 [本版变更记录](releases/v0.11.1/CHANGELOG.md)。
 
 ## 快速开始
 
