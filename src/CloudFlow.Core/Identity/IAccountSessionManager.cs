@@ -15,6 +15,9 @@ public interface IAccountSessionManager
     /// <summary>交互式添加账户（AcquireTokenInteractive）。</summary>
     Task<CloudAccount> AddAccountAsync(CancellationToken ct = default);
 
+    /// <summary>按声明质询（JSON）为既有账户交互验证；登录成其他账户时抛错。</summary>
+    Task ReauthenticateAsync(string accountId, string claimsJson, CancellationToken ct = default);
+
     /// <summary>只清除 CloudFlow Token Cache 中对应账户，不影响 Microsoft 账户本身（§6）。</summary>
     Task RemoveAccountAsync(string accountId, CancellationToken ct = default);
 

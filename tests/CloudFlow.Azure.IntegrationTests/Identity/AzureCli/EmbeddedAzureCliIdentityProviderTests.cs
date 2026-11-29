@@ -478,4 +478,73 @@ public sealed class EmbeddedAzureCliIdentityProviderTests
         Assert.Single(tokens.Distinct());
         Assert.Equal(1, calls());
     }
+
+    // ---- 按声明质询重新验证身份 ----
+
+    private const string Claims = "eyJhY2Nlc3NfdG9rZW4iOnt9fQ==";
+
+    private static CloudAccount ReauthAccount(string profileId) => new()
+    {
+        AccountId = "azurecli:" + profileId,
+        Username = "user@outlook.com",
+        ProviderType = AuthenticationProviderType.EmbeddedAzureCli,
+        ProviderProfileId = profileId
+    };
+
+    private sealed class RecordingRunner(Func<AzureCliInvocation, string> output) : IAzureCliProcessRunner
+    {
+        public List<AzureCliInvocation> Invocations { get; } = [];
+
+        public Task<AzureCliResult> RunAsync(AzureCliInvocation invocation, CancellationToken cancellationToken = default)
+        {
+            Invocations.Add(invocation);
+            return Task.FromResult(new AzureCliResult(0, output(invocation), ""));
+        }
+    }
+
+    [Fact]
+    public async Task Reauthenticate_带质询登录且资源与取令牌一致_之后重新取令牌()
+    {
+        var runner = new RecordingRunner(invocation => invocation.Arguments[0] == "login"
+            ? """[{ "user": { "name": "User@Outlook.com" } }]"""
+            : AccessTokenOutput);
+        var provider = new EmbeddedAzureCliIdentityProvider(runner, new FakeProfiles(), "C:\\rt\\az.cmd");
+        const string profileId = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+        var context = new CloudCredentialContext
+        {
+            AccountId = "azurecli:" + profileId,
+            TenantId = "tenant-1",
+            SubscriptionId = "sub-1",
+            ProviderType = AuthenticationProviderType.EmbeddedAzureCli,
+            ProviderProfileId = profileId
+        };
+        const string scope = "https://management.azure.com/.default";
+        var credential = await provider.GetCredentialAsync(context);
+        await credential.GetAsync([scope], CancellationToken.None);
+
+        await provider.ReauthenticateAsync(ReauthAccount(profileId), "tenant-1", Claims, _ => { });
+        await credential.GetAsync([scope], CancellationToken.None);
+
+        var login = runner.Invocations[1].Arguments;
+        Assert.Contains("--claims-challenge", login);
+        Assert.Contains(Claims, login);
+        Assert.Contains("https://management.azure.com//.default", login);
+        Assert.Contains("tenant-1", login);
+        Assert.Equal(3, runner.Invocations.Count);
+        Assert.Contains("get-access-token", runner.Invocations[2].Arguments);
+    }
+
+    [Fact]
+    public async Task Reauthenticate_登录成其他账户时移除该登录并报错()
+    {
+        var runner = new RecordingRunner(invocation => invocation.Arguments[0] == "login"
+            ? """[{ "user": { "name": "other@outlook.com" } }]"""
+            : "");
+        var provider = new EmbeddedAzureCliIdentityProvider(runner, new FakeProfiles(), "C:\\rt\\az.cmd");
+
+        await Assert.ThrowsAsync<AzureCliException>(() => provider.ReauthenticateAsync(
+            ReauthAccount("cccccccccccccccccccccccccccccccc"), "tenant-1", Claims, _ => { }));
+
+        Assert.Equal(["logout", "--username", "other@outlook.com"], runner.Invocations[^1].Arguments);
+    }
 }

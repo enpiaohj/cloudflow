@@ -1,3 +1,4 @@
+using Azure.Core;
 using Azure.ResourceManager;
 using CloudFlow.Core.Identity;
 using CloudFlow.Azure.Identity;
@@ -25,8 +26,12 @@ public sealed class CloudArmClientFactory : IAzureClientFactory
 {
     private readonly IReadOnlyDictionary<AuthenticationProviderType, ICloudIdentityProvider> _providers;
 
-    public CloudArmClientFactory(IEnumerable<ICloudIdentityProvider> providers)
+    private readonly ClaimsChallengeStore _challenges;
+
+    public CloudArmClientFactory(
+        IEnumerable<ICloudIdentityProvider> providers, ClaimsChallengeStore? challenges = null)
     {
+        _challenges = challenges ?? new ClaimsChallengeStore();
         _providers = providers.ToDictionary(provider => provider.Type);
     }
 
@@ -43,6 +48,7 @@ public sealed class CloudArmClientFactory : IAzureClientFactory
         var credential = await provider.GetCredentialAsync(context, cancellationToken).ConfigureAwait(false);
         var options = new ArmClientOptions();
         options.Retry.NetworkTimeout = TimeSpan.FromSeconds(AzureHttpClients.TimeoutSeconds);
+        options.AddPolicy(new ClaimsChallengePolicy(_challenges, context), HttpPipelinePosition.PerRetry);
         return new ArmClient(new CallbackTokenCredential(credential), defaultSubscriptionId: null, options: options);
     }
 }

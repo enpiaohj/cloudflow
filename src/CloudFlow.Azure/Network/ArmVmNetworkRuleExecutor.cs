@@ -97,23 +97,31 @@ public sealed class ArmVmNetworkRuleExecutor(
     public async Task<string?> ChangePortAsync(
         OperationRequest request, string nsgId, string ruleName, int newPort, CancellationToken ct = default)
     {
-        var nsg = await GetNsgAsync(request, nsgId, ct).ConfigureAwait(false);
+        try
+        {
+            var nsg = await GetNsgAsync(request, nsgId, ct).ConfigureAwait(false);
 
-        // §22：只改端口，其余字段沿用 Azure 上的当前值 —— 读-改-写而不是拿 UI 的缓存值覆盖。
-        var existing = await nsg.GetSecurityRules()
-            .GetAsync(ruleName, ct).ConfigureAwait(false);
+            // §22：只改端口，其余字段沿用 Azure 上的当前值 —— 读-改-写而不是拿 UI 的缓存值覆盖。
+            var existing = await nsg.GetSecurityRules()
+                .GetAsync(ruleName, ct).ConfigureAwait(false);
 
-        var data = existing.Value.Data;
-        data.DestinationPortRange = newPort.ToString();
+            var data = existing.Value.Data;
+            data.DestinationPortRange = newPort.ToString();
 
-        var operation = await nsg.GetSecurityRules()
-            .CreateOrUpdateAsync(WaitUntil.Completed, ruleName, data, ct)
-            .ConfigureAwait(false);
+            var operation = await nsg.GetSecurityRules()
+                .CreateOrUpdateAsync(WaitUntil.Completed, ruleName, data, ct)
+                .ConfigureAwait(false);
 
-        var requestId = RequestIdOf(operation.GetRawResponse());
-        logger.LogInformation("ARM change port of rule {Rule} on NSG {Nsg} to {Port} (requestId {RequestId})",
-            ruleName, nsgId, newPort, requestId);
-        return requestId;
+            var requestId = RequestIdOf(operation.GetRawResponse());
+            logger.LogInformation("ARM change port of rule {Rule} on NSG {Nsg} to {Port} (requestId {RequestId})",
+                ruleName, nsgId, newPort, requestId);
+            return requestId;
+        }
+        catch (RequestFailedException ex)
+        {
+            throw new CloudFlowException(
+                CloudFlowErrorCode.AzureError, AzureErrorMessages.Summarize(ex), ex);
+        }
     }
 
     public async Task<string?> ChangePriorityAsync(
@@ -149,15 +157,23 @@ public sealed class ArmVmNetworkRuleExecutor(
     public async Task<string?> DeleteRuleAsync(
         OperationRequest request, string nsgId, string ruleName, CancellationToken ct = default)
     {
-        var nsg = await GetNsgAsync(request, nsgId, ct).ConfigureAwait(false);
+        try
+        {
+            var nsg = await GetNsgAsync(request, nsgId, ct).ConfigureAwait(false);
 
-        var rule = await nsg.GetSecurityRules().GetAsync(ruleName, ct).ConfigureAwait(false);
-        var operation = await rule.Value.DeleteAsync(WaitUntil.Completed, ct).ConfigureAwait(false);
+            var rule = await nsg.GetSecurityRules().GetAsync(ruleName, ct).ConfigureAwait(false);
+            var operation = await rule.Value.DeleteAsync(WaitUntil.Completed, ct).ConfigureAwait(false);
 
-        var requestId = RequestIdOf(operation.GetRawResponse());
-        logger.LogInformation("ARM delete rule {Rule} on NSG {Nsg} (requestId {RequestId})",
-            ruleName, nsgId, requestId);
-        return requestId;
+            var requestId = RequestIdOf(operation.GetRawResponse());
+            logger.LogInformation("ARM delete rule {Rule} on NSG {Nsg} (requestId {RequestId})",
+                ruleName, nsgId, requestId);
+            return requestId;
+        }
+        catch (RequestFailedException ex)
+        {
+            throw new CloudFlowException(
+                CloudFlowErrorCode.AzureError, AzureErrorMessages.Summarize(ex), ex);
+        }
     }
 
     /// <summary>共享 NSG 影响面统计委托给子网计数实现（Resource Graph），失败返回 null 由调用方降级。</summary>

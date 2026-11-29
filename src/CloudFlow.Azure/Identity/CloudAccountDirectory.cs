@@ -84,6 +84,17 @@ public sealed class CloudAccountDirectory
         return account;
     }
 
+    /// <summary>按声明质询为既有账户重新验证身份。</summary>
+    public Task ReauthenticateAsync(
+        CloudAccount account,
+        string tenantId,
+        string claims,
+        Action<string> onSignInMessage,
+        CancellationToken cancellationToken = default)
+        => ResolveProvider(account) is IClaimsChallengeSignIn signIn
+            ? signIn.ReauthenticateAsync(account, tenantId, claims, onSignInMessage, cancellationToken)
+            : throw new NotSupportedException("该账户类型暂不支持在应用内验证身份。");
+
     /// <summary>移除账户：由对应 Provider 清除本机凭据状态，并清理个人账户注册表。</summary>
     public async Task RemoveAccountAsync(CloudAccount account, CancellationToken cancellationToken = default)
     {

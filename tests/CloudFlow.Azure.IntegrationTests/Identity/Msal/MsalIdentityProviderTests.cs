@@ -33,6 +33,9 @@ public sealed class MsalIdentityProviderTests
             return Task.FromResult(NextSignInAccount ?? throw new InvalidOperationException("未设置登录结果"));
         }
 
+        public Task ReauthenticateAsync(string accountId, string claimsJson, CancellationToken ct = default)
+            => Task.CompletedTask;
+
         public Task RemoveAccountAsync(string accountId, CancellationToken ct = default)
         {
             RemoveCalls++;

@@ -77,6 +77,36 @@ public sealed class MsalAccountSessionManager : IAccountSessionManager
         return ToCloudAccount(result.Account);
     }
 
+    public async Task ReauthenticateAsync(string accountId, string claimsJson, CancellationToken ct = default)
+    {
+        var client = await GetClientAsync().ConfigureAwait(false);
+        var knownIds = (await client.GetAccountsAsync().ConfigureAwait(false))
+            .Select(a => a.HomeAccountId.Identifier)
+            .ToHashSet(StringComparer.Ordinal);
+        var account = await client.GetAccountAsync(accountId).ConfigureAwait(false)
+            ?? throw new ReauthenticationRequiredException("该账户登录会话已失效，请重新登录。");
+
+        var result = await client
+            .AcquireTokenInteractive([_config.ManagementScope])
+            .WithAccount(account)
+            .WithClaims(claimsJson)
+            .WithUseEmbeddedWebView(false)
+            .ExecuteAsync(ct)
+            .ConfigureAwait(false);
+
+        if (!string.Equals(result.Account.HomeAccountId.Identifier, accountId, StringComparison.Ordinal))
+        {
+            // 只清掉本次意外带进缓存的账户，用户原本就添加过的账户保留
+            if (!knownIds.Contains(result.Account.HomeAccountId.Identifier))
+            {
+                await client.RemoveAsync(result.Account).ConfigureAwait(false);
+            }
+
+            throw new ReauthenticationRequiredException(
+                $"登录的账户与当前账户不一致。请使用 {account.Username} 重新验证。");
+        }
+    }
+
     public async Task RemoveAccountAsync(string accountId, CancellationToken ct = default)
     {
         if (!IsConfigured)

@@ -40,41 +40,57 @@ public sealed class ArmVmPowerExecutor(
     public async Task<string?> ExecuteAsync(
         OperationRequest request, VmPowerAction action, CancellationToken ct = default)
     {
-        var vm = await GetVmAsync(request, ct).ConfigureAwait(false);
-
-        ArmOperation operation = action switch
+        try
         {
-            VmPowerAction.Start => await vm.PowerOnAsync(WaitUntil.Completed, ct).ConfigureAwait(false),
-            VmPowerAction.Restart => await vm.RestartAsync(WaitUntil.Completed, ct).ConfigureAwait(false),
-            VmPowerAction.PowerOff => await vm.PowerOffAsync(WaitUntil.Completed, cancellationToken: ct).ConfigureAwait(false),
-            VmPowerAction.Deallocate => await vm.DeallocateAsync(WaitUntil.Completed, cancellationToken: ct).ConfigureAwait(false),
-            _ => throw new CloudFlowException(CloudFlowErrorCode.NotSupported, $"不支持的电源动作：{action}")
-        };
+            var vm = await GetVmAsync(request, ct).ConfigureAwait(false);
 
-        var requestId = RequestIdOf(operation.GetRawResponse());
-        logger.LogInformation("ARM power {Action} on {ResourceId} (requestId {RequestId})",
-            action, request.ResourceId, requestId);
-        return requestId;
+            ArmOperation operation = action switch
+            {
+                VmPowerAction.Start => await vm.PowerOnAsync(WaitUntil.Completed, ct).ConfigureAwait(false),
+                VmPowerAction.Restart => await vm.RestartAsync(WaitUntil.Completed, ct).ConfigureAwait(false),
+                VmPowerAction.PowerOff => await vm.PowerOffAsync(WaitUntil.Completed, cancellationToken: ct).ConfigureAwait(false),
+                VmPowerAction.Deallocate => await vm.DeallocateAsync(WaitUntil.Completed, cancellationToken: ct).ConfigureAwait(false),
+                _ => throw new CloudFlowException(CloudFlowErrorCode.NotSupported, $"不支持的电源动作：{action}")
+            };
+
+            var requestId = RequestIdOf(operation.GetRawResponse());
+            logger.LogInformation("ARM power {Action} on {ResourceId} (requestId {RequestId})",
+                action, request.ResourceId, requestId);
+            return requestId;
+        }
+        catch (RequestFailedException ex)
+        {
+            throw new CloudFlowException(
+                CloudFlowErrorCode.AzureError, AzureErrorMessages.Summarize(ex), ex);
+        }
     }
 
     public async Task<string?> ResizeAsync(
         OperationRequest request, string newSize, CancellationToken ct = default)
     {
-        var vm = await GetVmAsync(request, ct).ConfigureAwait(false);
-
-        // 规格变更走 PATCH：ARM 的 UpdateAsync 只接受 VirtualMachinePatch，
-        // 且必须 PATCH 语义 —— 用 PUT 会把未读取到的字段当成"要清空"。
-        var patch = new VirtualMachinePatch
+        try
         {
-            HardwareProfile = new VirtualMachineHardwareProfile { VmSize = newSize }
-        };
+            var vm = await GetVmAsync(request, ct).ConfigureAwait(false);
 
-        var operation = await vm.UpdateAsync(WaitUntil.Completed, patch, ct).ConfigureAwait(false);
+            // 规格变更走 PATCH：ARM 的 UpdateAsync 只接受 VirtualMachinePatch，
+            // 且必须 PATCH 语义 —— 用 PUT 会把未读取到的字段当成"要清空"。
+            var patch = new VirtualMachinePatch
+            {
+                HardwareProfile = new VirtualMachineHardwareProfile { VmSize = newSize }
+            };
 
-        var requestId = RequestIdOf(operation.GetRawResponse());
-        logger.LogInformation("ARM resize {ResourceId} → {Size} (requestId {RequestId})",
-            request.ResourceId, newSize, requestId);
-        return requestId;
+            var operation = await vm.UpdateAsync(WaitUntil.Completed, patch, ct).ConfigureAwait(false);
+
+            var requestId = RequestIdOf(operation.GetRawResponse());
+            logger.LogInformation("ARM resize {ResourceId} → {Size} (requestId {RequestId})",
+                request.ResourceId, newSize, requestId);
+            return requestId;
+        }
+        catch (RequestFailedException ex)
+        {
+            throw new CloudFlowException(
+                CloudFlowErrorCode.AzureError, AzureErrorMessages.Summarize(ex), ex);
+        }
     }
 
     /// <summary>按请求认证上下文取 ARM Client，并解析请求指向的虚拟机资源。</summary>

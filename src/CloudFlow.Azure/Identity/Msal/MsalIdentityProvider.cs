@@ -8,7 +8,7 @@ namespace CloudFlow.Azure.Identity.Msal;
 /// 适配现有 MSAL 会话管理器：交互登录、ARM 委托 Token、多订阅发现、单账户登出。
 /// 会话失效抛 <see cref="ReauthenticationRequiredException"/>，绝不静默换用其他账户。
 /// </summary>
-public sealed class MsalIdentityProvider : ICloudIdentityProvider
+public sealed class MsalIdentityProvider : ICloudIdentityProvider, IClaimsChallengeSignIn
 {
     private readonly IAccountSessionManager _sessions;
     private readonly ISubscriptionDiscoveryService _subscriptionDiscovery;
@@ -48,6 +48,15 @@ public sealed class MsalIdentityProvider : ICloudIdentityProvider
     {
         await _sessions.RemoveAccountAsync(account.AccountId, cancellationToken).ConfigureAwait(false);
     }
+
+    /// <summary>用系统浏览器完成验证。令牌与静默获取走同一 Authority，因此不另行指定租户。</summary>
+    public Task ReauthenticateAsync(
+        CloudAccount account,
+        string tenantId,
+        string claims,
+        Action<string> onSignInMessage,
+        CancellationToken cancellationToken = default)
+        => _sessions.ReauthenticateAsync(account.AccountId, ClaimsChallenge.Decode(claims), cancellationToken);
 
     private async Task<AccountSession> ResolveSessionAsync(string accountId, CancellationToken cancellationToken)
     {

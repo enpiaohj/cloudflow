@@ -13,7 +13,7 @@
                 <StackPanel Orientation="Horizontal">
                     <ui:SymbolIcon Symbol="Person24" FontSize="20"
                                    Foreground="{DynamicResource Cf.PrimaryBrush}" />
-                    <TextBlock Text="登录个人 Microsoft 账户" FontFamily="{DynamicResource Cf.FontFamily.Display}"
+                    <TextBlock Text="{Binding Title}" FontFamily="{DynamicResource Cf.FontFamily.Display}"
                                FontSize="17" FontWeight="SemiBold"
                                Margin="10,0,0,0" VerticalAlignment="Center"
                                Foreground="{DynamicResource Cf.TextPrimaryBrush}" />
@@ -81,7 +81,7 @@
                     <Button Style="{StaticResource Cf.SecondaryButton}" Padding="14,6" Margin="0,0,8,0"
                             Visibility="{Binding CanCancel, Converter={StaticResource BoolToVisibility}}"
                             Command="{Binding CancelCommand}"
-                            Content="取消登录" />
+                            Content="取消" />
                     <Button Style="{StaticResource Cf.SecondaryButton}" Padding="14,6"
                             Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}"
                             Command="{Binding DismissCommand}"

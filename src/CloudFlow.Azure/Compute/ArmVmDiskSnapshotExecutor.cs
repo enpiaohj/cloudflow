@@ -26,40 +26,48 @@ public sealed class ArmVmDiskSnapshotExecutor(
     public async Task<string> CreateSnapshotAsync(
         OperationRequest request, string diskId, string snapshotName, CancellationToken ct = default)
     {
-        if (!ResourceIdentifier.TryParse(diskId, out var diskResourceId) || diskResourceId is null)
+        try
         {
-            throw new OperationValidationException($"无效的磁盘 Resource ID：{diskId}");
-        }
-
-        var armClient = await clientFactory
-            .CreateAsync(RequestCredential.From(request), ct)
-            .ConfigureAwait(false);
-
-        // 源盘必须存在，否则 CreationData 会指向一个空目标，快照创建失败但错误信息很难读
-        var sourceDisk = await armClient.GetManagedDiskResource(diskResourceId)
-            .GetAsync(cancellationToken: ct).ConfigureAwait(false);
-
-        var location = sourceDisk.Value.Data.Location;
-        var resourceGroup = armClient.GetResourceGroupResource(
-            ResourceGroupResource.CreateResourceIdentifier(diskResourceId.SubscriptionId!, diskResourceId.ResourceGroupName));
-
-        var snapshotData = new SnapshotData(location)
-        {
-            CreationData = new DiskCreationData(DiskCreateOption.Copy)
+            if (!ResourceIdentifier.TryParse(diskId, out var diskResourceId) || diskResourceId is null)
             {
-                SourceResourceId = diskResourceId
+                throw new OperationValidationException($"无效的磁盘 Resource ID：{diskId}");
             }
-        };
 
-        var operation = await resourceGroup.GetSnapshots()
-            .CreateOrUpdateAsync(WaitUntil.Completed, snapshotName, snapshotData, ct)
-            .ConfigureAwait(false);
+            var armClient = await clientFactory
+                .CreateAsync(RequestCredential.From(request), ct)
+                .ConfigureAwait(false);
 
-        var created = operation.Value.Id.ToString();
-        logger.LogInformation(
-            "ARM snapshot: {Disk} → {Snapshot} (requestId {RequestId})",
-            diskId, created, RequestIdOf(operation.GetRawResponse()));
-        return created;
+            // 源盘必须存在，否则 CreationData 会指向一个空目标，快照创建失败但错误信息很难读
+            var sourceDisk = await armClient.GetManagedDiskResource(diskResourceId)
+                .GetAsync(cancellationToken: ct).ConfigureAwait(false);
+
+            var location = sourceDisk.Value.Data.Location;
+            var resourceGroup = armClient.GetResourceGroupResource(
+                ResourceGroupResource.CreateResourceIdentifier(diskResourceId.SubscriptionId!, diskResourceId.ResourceGroupName));
+
+            var snapshotData = new SnapshotData(location)
+            {
+                CreationData = new DiskCreationData(DiskCreateOption.Copy)
+                {
+                    SourceResourceId = diskResourceId
+                }
+            };
+
+            var operation = await resourceGroup.GetSnapshots()
+                .CreateOrUpdateAsync(WaitUntil.Completed, snapshotName, snapshotData, ct)
+                .ConfigureAwait(false);
+
+            var created = operation.Value.Id.ToString();
+            logger.LogInformation(
+                "ARM snapshot: {Disk} → {Snapshot} (requestId {RequestId})",
+                diskId, created, RequestIdOf(operation.GetRawResponse()));
+            return created;
+        }
+        catch (RequestFailedException ex)
+        {
+            throw new CloudFlowException(
+                CloudFlowErrorCode.AzureError, AzureErrorMessages.Summarize(ex), ex);
+        }
     }
 
     public async Task<bool> SnapshotExistsAsync(

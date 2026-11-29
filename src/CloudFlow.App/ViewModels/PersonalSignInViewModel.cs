@@ -23,10 +23,12 @@ public partial class PersonalSignInViewModel : ObservableObject
     private const string DefaultVerificationUrl = "https://microsoft.com/devicelogin";
 
     private static readonly Regex VerificationUrlPattern =
-        new(@"https://\S*microsoft\.com/devicelogin\S*", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        new(@"https://(login\.microsoft\.com/device|\S*microsoft\.com/devicelogin)\S*", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private static readonly Regex DeviceCodePattern =
         new(@"code\s+([A-Za-z0-9]{6,12})", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    private const string SignInTitle = "登录个人 Microsoft 账户";
 
     private readonly CloudAccountDirectory _directory;
     private readonly AzureCliRuntimeInstaller _runtimeInstaller;
@@ -44,6 +46,9 @@ public partial class PersonalSignInViewModel : ObservableObject
 
     [ObservableProperty]
     private string _statusText = "";
+
+    [ObservableProperty]
+    private string _title = SignInTitle;
 
     [ObservableProperty]
     private string _logText = "";
@@ -82,42 +87,68 @@ public partial class PersonalSignInViewModel : ObservableObject
     /// </summary>
     public async Task<CloudAccount?> RunAsync()
     {
-        // 并发守卫：重复触发不得开出第二个设备码会话（否则会遗留无人认领的 CLI Profile）
-        if (_isRunning)
-        {
-            return null;
-        }
-
-        _isRunning = true;
-        Reset();
-        _cts = new CancellationTokenSource();
-        try
+        CloudAccount? account = null;
+        await RunSessionAsync(SignInTitle, "登录未完成", async ct =>
         {
             // 单文件发布的 EXE 从不携带这份 Runtime——首次真正需要（点了"添加个人账户"）才下载，
             // 装一次以后就一直能用。复用同一个遮罩的状态行，不需要额外的 UI。
             if (!_runtimeInstaller.IsInstalled)
             {
                 await _runtimeInstaller
-                    .EnsureInstalledAsync(note => StatusText = note, _cts.Token)
+                    .EnsureInstalledAsync(note => StatusText = note, ct)
                     .ConfigureAwait(true);
                 StatusText = "正在启动登录，请稍候…";
             }
 
-            var account = await _directory
-                .SignInPersonalAccountAsync(AppendOutputLine, _cts.Token)
+            account = await _directory
+                .SignInPersonalAccountAsync(AppendOutputLine, ct)
                 .ConfigureAwait(true);
+        }).ConfigureAwait(true);
+        return account;
+    }
+
+    /// <summary>按 Azure 声明质询为既有账户重新验证身份；成功后关闭遮罩并返回 true。</summary>
+    public async Task<bool> RunReauthenticationAsync(CloudAccount account, string tenantId, string claims)
+    {
+        var succeeded = await RunSessionAsync("验证身份", "验证未完成", ct => _directory
+            .ReauthenticateAsync(account, tenantId, claims, AppendOutputLine, ct)).ConfigureAwait(true);
+        if (succeeded)
+        {
+            Close();
+        }
+
+        return succeeded;
+    }
+
+    private async Task<bool> RunSessionAsync(
+        string title, string failureStatus, Func<CancellationToken, Task> run)
+    {
+        // 并发守卫：重复触发不得开出第二个设备码会话（否则会遗留无人认领的 CLI Profile）
+        if (_isRunning)
+        {
+            return false;
+        }
+
+        _isRunning = true;
+        Reset();
+        Title = title;
+        _cts = new CancellationTokenSource();
+        try
+        {
+            await run(_cts.Token).ConfigureAwait(true);
             NoticeText = null;
-            return account;
+            return true;
         }
         catch (OperationCanceledException)
         {
             Close();
-            return null;
+            return false;
         }
         catch (Exception ex)
         {
             ShowError(ex.Message);
-            return null;
+            StatusText = failureStatus;
+            return false;
         }
         finally
         {
@@ -245,7 +276,7 @@ public partial class PersonalSignInViewModel : ObservableObject
         if (code.Success)
         {
             DeviceCode = code.Groups[1].Value.ToUpperInvariant();
-            StatusText = "请在浏览器中打开下方网址，并输入设备码完成登录。";
+            StatusText = "请在浏览器中打开下方网址，并输入设备码。";
         }
     }
 }

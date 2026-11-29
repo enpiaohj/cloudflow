@@ -12,7 +12,7 @@ namespace CloudFlow.Azure.Identity.AzureCli;
 /// - Token 只在内存中流转，绝不落盘/写日志（CLI 自身的 Token Cache 留在 Profile 内，CloudFlow 不读取）；
 /// - CLI 仅用于身份链路，资源操作禁止走本类（规范 §二）。
 /// </summary>
-public sealed class EmbeddedAzureCliIdentityProvider : ICloudIdentityProvider, IInteractiveSignInProgress
+public sealed class EmbeddedAzureCliIdentityProvider : ICloudIdentityProvider, IInteractiveSignInProgress, IClaimsChallengeSignIn
 {
     public const string AccountIdPrefix = "azurecli:";
 
@@ -40,6 +40,9 @@ public sealed class EmbeddedAzureCliIdentityProvider : ICloudIdentityProvider, I
     private readonly ConcurrentDictionary<string, CachedToken> _tokenCache = new(StringComparer.Ordinal);
 
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _tokenLocks = new(StringComparer.Ordinal);
+
+    /// <summary>缓存失效时递增：失效前已在途的取令牌请求，结果不得再写回缓存。</summary>
+    private int _cacheGeneration;
 
     private static readonly TimeSpan TokenExpirySkew = TimeSpan.FromMinutes(5);
 
@@ -212,6 +215,7 @@ public sealed class EmbeddedAzureCliIdentityProvider : ICloudIdentityProvider, I
                         return cachedValue;
                     }
 
+                    var generation = Volatile.Read(ref _cacheGeneration);
                     var result = await RunWithTransientRetryAsync(
                         "获取访问令牌",
                         t => _runner.RunAsync(new AzureCliInvocation
@@ -228,7 +232,11 @@ public sealed class EmbeddedAzureCliIdentityProvider : ICloudIdentityProvider, I
                     var accessToken = document.RootElement.GetProperty("accessToken").GetString()
                         ?? throw new AzureCliException("访问令牌响应中 accessToken 为空。");
 
-                    _tokenCache[cacheKey] = new CachedToken(accessToken, ReadExpiry(document.RootElement));
+                    if (generation == Volatile.Read(ref _cacheGeneration))
+                    {
+                        _tokenCache[cacheKey] = new CachedToken(accessToken, ReadExpiry(document.RootElement));
+                    }
+
                     return accessToken;
                 }
                 finally
@@ -274,14 +282,88 @@ public sealed class EmbeddedAzureCliIdentityProvider : ICloudIdentityProvider, I
     public async Task SignOutAsync(CloudAccount account, CancellationToken cancellationToken = default)
     {
         // 登出后不能再用缓存里的旧令牌
-        var prefix = ResolveProfileId(account) + "|";
+        InvalidateTokens(ResolveProfileId(account));
+
+        // 仅登出（清除 CLI Token），不删除 Profile，避免影响后续重新登录（规范 §二十一 单账户登出隔离）
+        await _profiles.LogoutAsync(ResolveProfileId(account), cancellationToken).ConfigureAwait(false);
+    }
+
+    private void InvalidateTokens(string profileId)
+    {
+        Interlocked.Increment(ref _cacheGeneration);
+        var prefix = profileId + "|";
         foreach (var key in _tokenCache.Keys.Where(k => k.StartsWith(prefix, StringComparison.Ordinal)))
         {
             _tokenCache.TryRemove(key, out _);
         }
+    }
 
-        // 仅登出（清除 CLI Token），不删除 Profile，避免影响后续重新登录（规范 §二十一 单账户登出隔离）
-        await _profiles.LogoutAsync(ResolveProfileId(account), cancellationToken).ConfigureAwait(false);
+    /// <summary>
+    /// 在账户既有 Profile 内按声明质询重新做设备码登录。
+    /// <c>--scope</c> 必须与取令牌时的资源（management.azure.com）一致：换成同义的
+    /// management.core.windows.net 时，CLI 仍返回缓存里没有 MFA 声明的旧令牌（真实环境踩过）。
+    /// </summary>
+    public async Task ReauthenticateAsync(
+        CloudAccount account,
+        string tenantId,
+        string claims,
+        Action<string> onSignInMessage,
+        CancellationToken cancellationToken = default)
+    {
+        var profileId = ResolveProfileId(account);
+        var profilePath = _profiles.GetProfilePath(profileId);
+        var result = await _runner.RunAsync(new AzureCliInvocation
+        {
+            ExecutablePath = _resolveAzCmd(),
+            Arguments = ["login", "--tenant", tenantId,
+                "--scope", "https://management.azure.com//.default",
+                "--claims-challenge", claims, "--use-device-code", "--output", "json"],
+            ConfigDirectory = profilePath,
+            Timeout = AuthTimeout,
+            OnOutputLine = onSignInMessage
+        }, cancellationToken).ConfigureAwait(false);
+
+        if (!result.Succeeded)
+        {
+            throw new AzureCliException(
+                AzureCliFailure.Describe(
+                    "验证身份",
+                    result.ExitCode,
+                    AzureCliOutputRedactor.Redact(result.StandardError)),
+                result.ExitCode);
+        }
+
+        InvalidateTokens(profileId);
+
+        // 用户可能在浏览器里选了别的账户：必须从该 Profile 中移除，否则后续操作会用错身份
+        var otherUsers = ParseJsonArray(result.StandardOutput)
+            .Select(row => GetJsonString(row, "user", "name"))
+            .OfType<string>()
+            .Where(name => !string.Equals(name, account.Username, StringComparison.OrdinalIgnoreCase))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (otherUsers.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var user in otherUsers)
+        {
+            var logout = await _runner.RunAsync(new AzureCliInvocation
+            {
+                ExecutablePath = _resolveAzCmd(),
+                Arguments = ["logout", "--username", user],
+                ConfigDirectory = profilePath
+            }, CancellationToken.None).ConfigureAwait(false);
+            if (!logout.Succeeded)
+            {
+                throw new AzureCliException(
+                    "登录的账户与当前账户不一致，且未能移除该登录。请在设置中移除当前账户后重新添加。");
+            }
+        }
+
+        InvalidateTokens(profileId);
+        throw new AzureCliException($"登录的账户与当前账户不一致。请使用 {account.Username} 重新验证。");
     }
 
     /// <summary>

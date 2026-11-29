@@ -79,6 +79,9 @@ public sealed class CloudAccountDirectoryTests
         public Task<CloudAccount> AddAccountAsync(CancellationToken ct = default) =>
             throw new NotSupportedException();
 
+        public Task ReauthenticateAsync(string accountId, string claimsJson, CancellationToken ct = default)
+            => Task.CompletedTask;
+
         public Task RemoveAccountAsync(string accountId, CancellationToken ct = default) => Task.CompletedTask;
 
         public Task<AccountSession?> GetSessionAsync(string accountId, CancellationToken ct = default) =>

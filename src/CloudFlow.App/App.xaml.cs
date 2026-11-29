@@ -75,6 +75,9 @@ public partial class App : Application
         CloudFlow.App.Themes.CfThemeManager.Apply(
             Services.GetRequiredService<AppSettingsStore>().Current.Theme);
 
+        // 订阅任务失败事件：Azure 要求验证身份时提示用户
+        Services.GetRequiredService<CloudFlow.App.Infrastructure.ReauthCoordinator>();
+
         var window = Services.GetRequiredService<MainWindow>();
         window.Show();
 
@@ -139,6 +142,7 @@ public partial class App : Application
             sp.GetRequiredService<CloudFlow.Azure.Identity.AzureCli.AzureCliProcessRunner>(),
             sp.GetRequiredService<CloudFlow.Azure.Identity.AzureCli.AzureCliProfileManager>(),
             sp.GetRequiredService<CloudFlow.Azure.Identity.AzureCli.AzureCliRuntimeManager>()));
+        services.AddSingleton<ClaimsChallengeStore>();
         services.AddSingleton<IAzureClientFactory, CloudArmClientFactory>();
 
         // 账户目录：合并 MSAL 企业账户与个人 Microsoft 账户，并按 ProviderType 路由
@@ -316,6 +320,7 @@ public partial class App : Application
         services.AddSingleton<IShellNavigation>(sp => sp.GetRequiredService<ShellViewModel>());
         // 个人账户设备码登录：由 Shell 持有，供顶栏账户菜单与设置页共用
         services.AddSingleton<PersonalSignInViewModel>();
+        services.AddSingleton<CloudFlow.App.Infrastructure.ReauthCoordinator>();
         services.AddSingleton<HomeViewModel>();
         services.AddSingleton<CostAnalysisViewModel>();
         services.AddSingleton<VirtualMachinesViewModel>();
