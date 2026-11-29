@@ -58,7 +58,7 @@
 **主要已知问题**
 - 无
 
-完整清单见 [`releases/v0.9.1/CHANGELOG.md`](releases/v0.9.1/CHANGELOG.md)。
+完整清单见 [`releases/v0.9.1/CHANGELOG.md`](https://github.com/enpiaohj/cloudflow/blob/v0.9.1/releases/v0.9.1/CHANGELOG.md)。
 
 ---
 
@@ -96,7 +96,7 @@
 **主要已知问题**
 - 无
 
-完整清单见 [`releases/v0.9.0/CHANGELOG.md`](releases/v0.9.0/CHANGELOG.md)。
+完整清单见 [`releases/v0.9.0/CHANGELOG.md`](https://github.com/enpiaohj/cloudflow/blob/v0.9.0/releases/v0.9.0/CHANGELOG.md)。
 
 ---
 
@@ -132,7 +132,7 @@
 **主要已知问题**
 - 无
 
-完整清单见 [`releases/v0.8.0/CHANGELOG.md`](releases/v0.8.0/CHANGELOG.md)。
+完整清单见 [`releases/v0.8.0/CHANGELOG.md`](https://github.com/enpiaohj/cloudflow/blob/v0.8.0/releases/v0.8.0/CHANGELOG.md)。
 
 ---
 
@@ -166,7 +166,7 @@
 **主要已知问题**
 - 无
 
-完整清单见 [`releases/v0.7.0/CHANGELOG.md`](releases/v0.7.0/CHANGELOG.md)。
+完整清单见 [`releases/v0.7.0/CHANGELOG.md`](https://github.com/enpiaohj/cloudflow/blob/v0.7.0/releases/v0.7.0/CHANGELOG.md)。
 
 ---
 
@@ -197,7 +197,7 @@
 **主要已知问题**
 - 无
 
-完整清单见 [`releases/v0.6.2/CHANGELOG.md`](releases/v0.6.2/CHANGELOG.md)。
+完整清单见 [`releases/v0.6.2/CHANGELOG.md`](https://github.com/enpiaohj/cloudflow/blob/v0.6.2/releases/v0.6.2/CHANGELOG.md)。
 
 ---
 
@@ -221,7 +221,7 @@
 **主要已知问题**
 - 无
 
-完整清单见 [`releases/v0.6.1/CHANGELOG.md`](releases/v0.6.1/CHANGELOG.md)。
+完整清单见 [`releases/v0.6.1/CHANGELOG.md`](https://github.com/enpiaohj/cloudflow/blob/v0.6.1/releases/v0.6.1/CHANGELOG.md)。
 
 ---
 
@@ -264,7 +264,7 @@
   Azure 账户中的 `NetworkWatcherRG`（空资源组，Azure 会自动重建），此后本轮会话对存活的
   真实账户停止了任何自动化点击，验证仅覆盖编译与单元/静态测试
 
-完整清单见 [`releases/v0.6.0/CHANGELOG.md`](releases/v0.6.0/CHANGELOG.md)。
+完整清单见 [`releases/v0.6.0/CHANGELOG.md`](https://github.com/enpiaohj/cloudflow/blob/v0.6.0/releases/v0.6.0/CHANGELOG.md)。
 
 ---
 
@@ -282,7 +282,7 @@
 **主要已知问题**
 - 修复后的批量删除未在真实 Azure 账户上重新触发端到端回归（原崩溃基于真实崩溃日志定位）
 
-完整清单见 [`releases/v0.5.1/CHANGELOG.md`](releases/v0.5.1/CHANGELOG.md)。
+完整清单见 [`releases/v0.5.1/CHANGELOG.md`](https://github.com/enpiaohj/cloudflow/blob/v0.5.1/releases/v0.5.1/CHANGELOG.md)。
 
 ---
 
@@ -309,7 +309,7 @@
 **主要已知问题**
 - 公开文档目前只有一张 Demo 模式截图，其余页面截图尚未提供
 
-完整清单见 [`releases/v0.5.0/CHANGELOG.md`](releases/v0.5.0/CHANGELOG.md)。
+完整清单见 [`releases/v0.5.0/CHANGELOG.md`](https://github.com/enpiaohj/cloudflow/blob/v0.5.0/releases/v0.5.0/CHANGELOG.md)。
 
 ---
 
@@ -327,7 +327,7 @@
 **主要已知问题**
 - 在设置页保存配置后完成登录的端到端验证未执行
 
-完整清单见 [`releases/v0.4.1/CHANGELOG.md`](releases/v0.4.1/CHANGELOG.md)。
+完整清单见 [`releases/v0.4.1/CHANGELOG.md`](https://github.com/enpiaohj/cloudflow/blob/v0.4.1/releases/v0.4.1/CHANGELOG.md)。
 
 ---
 
@@ -349,7 +349,7 @@
 **主要已知问题**
 - 批量删除与单项删除在真实 Azure 上的端到端验证未执行
 
-完整清单见 [`releases/v0.4.0/CHANGELOG.md`](releases/v0.4.0/CHANGELOG.md)。
+完整清单见 [`releases/v0.4.0/CHANGELOG.md`](https://github.com/enpiaohj/cloudflow/blob/v0.4.0/releases/v0.4.0/CHANGELOG.md)。
 
 ---
 
@@ -374,7 +374,7 @@
 - 删除资源组 / 单个资源的真实 Azure 端到端验证未在发布验证中执行
 - 同时创建多台虚拟机时进度提示可能串台
 
-完整清单见 [`releases/v0.3.0/CHANGELOG.md`](releases/v0.3.0/CHANGELOG.md)。
+完整清单见 [`releases/v0.3.0/CHANGELOG.md`](https://github.com/enpiaohj/cloudflow/blob/v0.3.0/releases/v0.3.0/CHANGELOG.md)。
 
 ---
 
@@ -396,7 +396,7 @@
 - 批量 SSH 连接、批量主机指纹确认与创建 VM 尚未完成真实 Azure 端到端 UI 验证
 - 快照入口仍是占位弹窗，后端已实现
 
-完整清单见 [`releases/v0.2.0/CHANGELOG.md`](releases/v0.2.0/CHANGELOG.md)。
+完整清单见 [`releases/v0.2.0/CHANGELOG.md`](https://github.com/enpiaohj/cloudflow/blob/v0.2.0/releases/v0.2.0/CHANGELOG.md)。
 
 ---
 
@@ -418,7 +418,7 @@
 - 批量连接与创建/删除虚拟机的界面尚未端到端验证（创建/删除的 UI 亦未实现）
 - 快照入口仍是占位弹窗，后端已就绪
 
-完整清单见 [`releases/v0.1.0/CHANGELOG.md`](releases/v0.1.0/CHANGELOG.md)。
+完整清单见 [`releases/v0.1.0/CHANGELOG.md`](https://github.com/enpiaohj/cloudflow/blob/v0.1.0/releases/v0.1.0/CHANGELOG.md)。
 
 ---
 
